@@ -2,13 +2,25 @@
 
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Checkbox } from "@/components/sections/Checkbox";
 import { SubmitButton } from "@/components/sections/SubmitButton";
 import { Input } from "@/components/ui/input";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Globe } from "lucide-react";
+
+// Common domains to power the autocomplete engine
+const TOP_DOMAINS = [
+  "google.com",
+  "github.com",
+  "youtube.com",
+  "twitter.com",
+  "linkedin.com",
+  "vercel.com",
+  "tailwindui.com",
+  "shopify.com",
+];
 
 // ── Validation schema ────────────────────────────────────────────────────────
 const auditFormSchema = z.object({
@@ -37,14 +49,21 @@ const auditFormSchema = z.object({
 
 type AuditFormValues = z.infer<typeof auditFormSchema>;
 
-// ── Component ────────────────────────────────────────────────────────────────
 export function AuditForm() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
+  // Autocomplete UI State
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors, isValid },
   } = useForm<AuditFormValues>({
     resolver: zodResolver(auditFormSchema),
@@ -60,29 +79,61 @@ export function AuditForm() {
     },
   });
 
+  const currentUrl = watch("websiteUrl");
+
+  // Generate real-time search engine suggestions based on current user string input
+  useEffect(() => {
+    if (!currentUrl || currentUrl.startsWith("http://") || currentUrl.startsWith("https://")) {
+      setSuggestions([]);
+      return;
+    }
+
+    const filtered = TOP_DOMAINS.filter((domain) =>
+      domain.toLowerCase().startsWith(currentUrl.toLowerCase())
+    ).map((domain) => `https://${domain}`);
+
+    setSuggestions(filtered);
+  }, [currentUrl]);
+
+  // Close search suggestions when user clicks outside the form container element
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowDropdown(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSelectSuggestion = (url: string) => {
+    setValue("websiteUrl", url, { shouldValidate: true });
+    setSuggestions([]);
+    setShowDropdown(false);
+    setActiveIndex(-1);
+  };
+
+  // Keyboard navigation controller mapping
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!suggestions.length || !showDropdown) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : prev));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev > 0 ? prev - 1 : -1));
+    } else if (e.key === "Enter" && activeIndex >= 0) {
+      e.preventDefault();
+      handleSelectSuggestion(suggestions[activeIndex]);
+    } else if (e.key === "Escape") {
+      setShowDropdown(false);
+      setActiveIndex(-1);
+    }
+  };
+
   function onSubmit(values: AuditFormValues) {
     setSubmitting(true);
-
-    // ── TODO: Backend Integration ──────────────────────────────────────────
-    // When ready, replace this simulation with the real audit pipeline:
-    //
-    // 1. POST /api/audit  → BullMQ job queue (Redis)
-    // 2. Lighthouse CI    → collect performance metrics
-    // 3. Playwright       → screenshot + a11y + broken link scan
-    // 4. OpenAI           → AI UX review + SEO analysis
-    // 5. Prisma           → persist AuditJob to database
-    // 6. Resend           → email PDF + Excel reports via email (values.email)
-    // 7. Google Sheets    → append row to audit tracking sheet
-    // 8. Stripe           → if paid tier, handle billing before job dispatch
-    //
-    // Example:
-    //   await fetch('/api/audit', {
-    //     method: 'POST',
-    //     headers: { 'Content-Type': 'application/json' },
-    //     body: JSON.stringify(values),
-    //   });
-    // ──────────────────────────────────────────────────────────────────────
-
     window.setTimeout(() => {
       console.info("Audit request ready for backend integration:", values);
       setSubmitting(false);
@@ -101,17 +152,49 @@ export function AuditForm() {
       noValidate
       aria-label="Website audit request form"
     >
-      {/* ── URL field ── */}
-      <Input
-        label="Website URL"
-        placeholder="https://yourwebsite.com"
-        inputMode="url"
-        autoComplete="url"
-        error={errors.websiteUrl?.message}
-        aria-required="true"
-        className="h-12 text-base"
-        {...register("websiteUrl")}
-      />
+      {/* ── URL Field with Autocomplete Dropdown Panel ── */}
+      <div className="relative" ref={dropdownRef}>
+        <Input
+          label="Website URL"
+          placeholder="https://yourwebsite.com"
+          inputMode="url"
+          autoComplete="off"
+          error={errors.websiteUrl?.message}
+          aria-required="true"
+          className="h-12 text-base relative z-10"
+          {...register("websiteUrl")}
+          onFocus={() => setShowDropdown(true)}
+          onKeyDown={handleKeyDown}
+        />
+
+        {showDropdown && suggestions.length > 0 && (
+          <div className="absolute top-[calc(100%-4px)] left-0 w-full rounded-b-xl border border-border bg-zinc-950/95 backdrop-blur-md shadow-2xl z-50 overflow-hidden divide-y divide-zinc-900/50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="px-3 py-1.5 bg-zinc-900/30 text-[10px] uppercase font-bold tracking-widest text-zinc-500 flex items-center gap-1.5">
+              <Globe className="size-3 text-primary" />
+              Quick Suggestions
+            </div>
+            <ul role="listbox" className="max-h-56 overflow-y-auto py-1">
+              {suggestions.map((suggestion, index) => (
+                <li
+                  key={suggestion}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  onClick={() => handleSelectSuggestion(suggestion)}
+                  className={`px-4 py-2.5 text-sm cursor-pointer transition-colors duration-150 flex items-center justify-between ${index === activeIndex
+                      ? "bg-primary/10 text-primary font-medium"
+                      : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+                    }`}
+                >
+                  <span className="truncate">{suggestion}</span>
+                  <span className="text-[10px] text-zinc-500 font-mono hidden sm:inline">
+                    Press Enter
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       {/* ── Email field ── */}
       <Input
