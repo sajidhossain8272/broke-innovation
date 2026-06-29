@@ -54,17 +54,20 @@ export function AuditSection() {
         <div className="text-center mb-12 space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/25 bg-primary/5 text-primary text-xs font-semibold uppercase tracking-widest">
             <Sparkles className="size-3.5" />
-            Limited Offer Workspace
+            Limited Time Offer!
           </div>
 
           <h2 id="audit-heading" className="text-balance text-heading font-extrabold text-white md:text-display-lg">
-            Generate Your Comprehensive Audit
+            Test your Website NOW!
           </h2>
 
           <div className="pt-2 flex flex-col items-center justify-center gap-3">
             <p className="text-sm text-muted-foreground max-w-lg">
-              Value equivalent: <span className="line-through text-zinc-600 font-semibold">$35,000+</span> (Average QA Engineers &amp; SEO teams 6-month base salary)
+              Value equivalent: <span className="line-through text-zinc-600 font-semibold">$5,000+</span> (Average QA Engineers &amp; SEO team's 1-month base salary)
             </p>
+
+
+
 
             <div className="flex flex-wrap items-center justify-center gap-4 bg-card/60 backdrop-blur px-5 py-3 rounded-xl border border-border">
               <div className="flex items-center gap-2">
@@ -80,7 +83,6 @@ export function AuditSection() {
                 <span className="text-xs font-mono font-bold tracking-widest bg-zinc-950 px-2.5 py-1 rounded border border-border text-primary">
                   {timeLeft}
                 </span>
-                <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-tight">Before Reset</span>
               </div>
             </div>
           </div>
@@ -88,10 +90,7 @@ export function AuditSection() {
 
         {/* Full-Width Workspace Input Area */}
         <div className="w-full relative z-20">
-          <div className="relative group w-full">
-            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-primary via-orange-500/20 to-amber-500 opacity-20 blur-xl group-hover:opacity-25 transition duration-500 pointer-events-none" />
-            <AuditCard />
-          </div>
+          <AuditCard />
         </div>
 
         {/* Streamlined Feature Breakdown Block */}
